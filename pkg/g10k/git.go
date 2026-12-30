@@ -446,6 +446,7 @@ func (rt *Runtime) syncToModuleDir(gitModule GitModule, srcDir string, targetDir
 				rt.purgeDir(targetDir, "git dir with changes in -puppetfile mode")
 			}
 			rt.checkDirAndCreate(targetDir, "git dir")
+			rt.chmodExtractMode(targetDir, 0o755)
 			gitArchiveArgs := []string{"--git-dir", srcDir, "archive", gitModule.tree}
 			cmd := exec.Command("git", gitArchiveArgs...)
 			rt.Debugf("Executing git --git-dir " + srcDir + " archive " + gitModule.tree)
@@ -490,6 +491,7 @@ func (rt *Runtime) syncToModuleDir(gitModule GitModule, srcDir string, targetDir
 				defer func() { _ = f.Close() }()
 				_, _ = f.WriteString(commitHash) // FIXME: error should be handled
 				_ = f.Sync()                     // FIXME: error should be handled
+				rt.chmodExtractMode(hashFile, 0o644)
 			}
 
 		} else if rt.Config.CloneGitModules {

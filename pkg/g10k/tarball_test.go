@@ -672,3 +672,20 @@ func TestTarballGitHubRootValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestTarballExtractUmaskModuleRoot(t *testing.T) {
+	archive := testTarball(t, archiveEntry{name: "manifests/init.pp", content: "class apache {}"})
+	digest := fmt.Sprintf("%x", sha256.Sum256(archive))
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write(archive)
+	}))
+	defer server.Close()
+	rt := tarballTestRuntime(t, Options{Quiet: true})
+	rt.Config.ExtractUmask = 0o027
+	env := t.TempDir()
+	pf := parseTestTarballPuppetfile(t, rt, env, fmt.Sprintf("mod 'puppetlabs-apache', type: 'tarball', source: '%s/archive', version: '%s'\n", server.URL, digest))
+	require.NoError(t, rt.resolvePuppetfile(map[string]Puppetfile{"env": pf}))
+	info, err := os.Stat(filepath.Join(env, "modules", "apache"))
+	require.NoError(t, err)
+	require.Equal(t, os.FileMode(0o750), info.Mode().Perm())
+}

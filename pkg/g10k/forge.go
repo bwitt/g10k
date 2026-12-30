@@ -758,6 +758,7 @@ func (rt *Runtime) syncForgeToModuleDir(name string, m ForgeModule, moduleDir st
 	rt.Infof("Need to sync " + targetDir)
 	if !rt.DryRun {
 		targetDir = rt.checkDirAndCreate(targetDir, "as targetDir for module "+name)
+		rt.chmodExtractMode(targetDir, 0o755)
 		var targetDirDevice, workDirDevice uint64
 		if fileInfo, err := os.Stat(targetDir); err == nil {
 			if fileInfo.Sys() != nil {
@@ -801,6 +802,7 @@ func (rt *Runtime) syncForgeToModuleDir(name string, m ForgeModule, moduleDir st
 					if err != nil {
 						rt.Fatalf(funcName + "(): error while Mkdir() " + targetDir + "/" + target + " Error: " + err.Error())
 					}
+					rt.chmodExtractMode(filepath.Join(targetDir, target), 0o755)
 				}
 			} else {
 				if rt.UseMove {

@@ -19,6 +19,16 @@ func (rt *Runtime) maskExtractMode(mode os.FileMode) os.FileMode {
 	return mode & ^os.FileMode(rt.Config.ExtractUmask)
 }
 
+// chmodExtractMode applies the configured extract_umask to a file or directory that g10k created itself
+func (rt *Runtime) chmodExtractMode(path string, mode os.FileMode) {
+	if rt.Config.ExtractUmask == 0 {
+		return
+	}
+	if err := os.Chmod(path, rt.maskExtractMode(mode)); err != nil {
+		rt.Fatalf("chmodExtractMode(): error while Chmod() " + path + " Error: " + err.Error())
+	}
+}
+
 func (rt *Runtime) unTar(r io.Reader, targetBaseDir string) {
 	funcName := funcName()
 	tarBallReader := tar.NewReader(r)

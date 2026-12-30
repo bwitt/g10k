@@ -244,3 +244,44 @@ func TestExtractUmaskTarball(t *testing.T) {
 		assert.Equal(t, os.FileMode(0o750), mustPerm(t, filepath.Join(target, "mod/bin/fact")), "755 mode")
 	})
 }
+
+// TestExtractUmaskDeployedModuleDirectories checks that the umask is also applied to the module directories and
+// files g10k creates itself when deploying Forge and git modules.
+func TestExtractUmaskDeployedModuleDirectories(t *testing.T) {
+	withProcessUmask(t, 0o022, func() {
+		tmp := t.TempDir()
+		rt := NewRuntime(Options{Quiet: true})
+		rt.Config.ForgeCacheDir = filepath.Join(tmp, "cache", "forge")
+		rt.Config.ModulesCacheDir = filepath.Join(tmp, "cache", "modules")
+		rt.Config.EnvCacheDir = filepath.Join(tmp, "cache", "environments")
+		rt.Config.ExtractUmask = 0o027
+		rt.Config.Timeout = 30
+		moduleDir := filepath.Join(tmp, "modules")
+
+		forgeCache := filepath.Join(rt.Config.ForgeCacheDir, "acme-forgemod-1.0.0")
+		require.NoError(t, os.MkdirAll(filepath.Join(forgeCache, "manifests"), 0o750))
+		require.NoError(t, os.WriteFile(filepath.Join(forgeCache, "metadata.json"), []byte(`{"name": "acme-forgemod", "version": "1.0.0"}`), 0o640))
+		require.NoError(t, os.WriteFile(filepath.Join(forgeCache, "manifests", "init.pp"), []byte("class forgemod {}\n"), 0o640))
+		rt.syncForgeToModuleDir("forgemod", ForgeModule{author: "acme", name: "forgemod", version: "1.0.0"}, moduleDir, "env")
+
+		repo := filepath.Join(tmp, "gitmod")
+		require.NoError(t, os.MkdirAll(filepath.Join(repo, "manifests"), 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(repo, "manifests", "init.pp"), []byte("class gitmod {}\n"), 0o644))
+		runGit(t, repo, "init", "-q", "-b", "main")
+		runGit(t, repo, "add", "-A")
+		runGit(t, repo, "commit", "-q", "-m", "initial")
+		mirror := filepath.Join(rt.Config.ModulesCacheDir, "gitmod.git")
+		runGit(t, tmp, "clone", "-q", "--mirror", repo, mirror)
+		rt.syncToModuleDir(GitModule{tree: "main"}, mirror, filepath.Join(moduleDir, "gitmod"), "env")
+
+		require.FileExists(t, filepath.Join(moduleDir, "forgemod", "manifests", "init.pp"))
+		require.FileExists(t, filepath.Join(moduleDir, "gitmod", ".latest_commit"))
+		require.NoError(t, filepath.Walk(moduleDir, func(path string, info os.FileInfo, err error) error {
+			require.NoError(t, err)
+			if path != moduleDir {
+				assert.Zero(t, info.Mode().Perm()&0o027, "%s has mode %s", path, info.Mode())
+			}
+			return nil
+		}))
+	})
+}

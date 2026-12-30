@@ -136,7 +136,7 @@ func (rt *Runtime) syncTarballModule(archive string, module TarballModule, workD
 		return fmt.Errorf("create extraction directory: %w", err)
 	}
 	defer rt.cleanupTarballTemp(stage)
-	if err := os.Chmod(stage, 0o755); err != nil {
+	if err := os.Chmod(stage, rt.maskExtractMode(0o755)); err != nil {
 		return fmt.Errorf("set extraction directory permissions: %w", err)
 	}
 	if err := rt.extractTarball(archive, stage, module.stripComponents); err != nil {
