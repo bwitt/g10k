@@ -275,7 +275,9 @@ func (s *pfParserState) parseGitAttributes(moduleName string, attrs []puppetfile
 		}
 	}
 
-	if len(seenConflicting) > 1 {
+	// :branch may be combined with one pinned :tag, :commit or :ref, which is deployed
+	branchWithPin := len(seenConflicting) == 2 && len(gm.branch) > 0 && !gm.link
+	if len(seenConflicting) > 1 && !branchWithPin {
 		return GitModule{}, false, fmt.Errorf("error: found conflicting git attributes %s, in %s for module %s line: %s", strings.Join(seenConflicting, ", "), s.pfPath, moduleName, line)
 	}
 

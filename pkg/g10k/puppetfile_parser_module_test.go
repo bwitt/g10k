@@ -16,7 +16,8 @@ func TestParserModuleHandler(t *testing.T) {
 	input := "mod 'author/forge', '1.2.3', :sha256sum => 'digest'\n" +
 		"mod 'git', :git => 'repo', :branch => :control_branch\n" +
 		"mod 'author/notation', :git => 'repo2', :tag => 'v1'\n" +
-		"mod 'local', :local => true\n"
+		"mod 'local', :local => true\n" +
+		"mod 'pinned', :git => 'repo3', :branch => 'main', :ref => 'abc'\n"
 	if err := puppetfileparser.Parse(input, state); err != nil {
 		t.Fatal(err)
 	}
@@ -30,6 +31,7 @@ func TestParserModuleHandler(t *testing.T) {
 			"git":      {git: "repo", link: true, ignoreUnreachable: true, moduleDir: "modules"},
 			"notation": {git: "repo2", tag: "v1", ignoreUnreachable: true, moduleDir: "modules"},
 			"local":    {local: true, ignoreUnreachable: true, moduleDir: "modules"},
+			"pinned":   {git: "repo3", branch: "main", ref: "abc", ignoreUnreachable: true, moduleDir: "modules"},
 		},
 		privateKey:   "key",
 		source:       "source",
@@ -53,7 +55,9 @@ func TestParserModuleHandlerErrors(t *testing.T) {
 		{"forge then git", "mod 'a/same'\nmod 'same', :git => 'repo'\n", false, "git puppet module with same name"},
 		{"git then forge", "mod 'same', :git => 'repo'\nmod 'a/same'\n", false, "Forge Puppet module with same name"},
 		{"duplicate attribute", "mod 'git', :git => 'one', :git => 'two'\n", false, "Duplicate module"},
-		{"conflicting refs", "mod 'git', :git => 'repo', :branch => 'main', :tag => 'v1'\n", false, "conflicting git attributes"},
+		{"conflicting refs", "mod 'git', :git => 'repo', :tag => 'v1', :ref => 'abc'\n", false, "conflicting git attributes"},
+		{"branch with two pins", "mod 'git', :git => 'repo', :branch => 'main', :tag => 'v1', :ref => 'abc'\n", false, "conflicting git attributes"},
+		{"control branch with pin", "mod 'git', :git => 'repo', :branch => :control_branch, :ref => 'abc'\n", false, "conflicting git attributes"},
 		{"invalid boolean", "mod 'git', :git => 'repo', :link => 'nope'\n", false, "to boolean"},
 		{"force versions", "mod 'a/same', :latest\n", true, "force_forge_versions"},
 		{"invalid forge name", "mod 'a/b/c'\n", false, "Forge module name is invalid"},

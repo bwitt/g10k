@@ -375,14 +375,14 @@ func (rt *Runtime) resolvePuppetfile(allPuppetfiles map[string]Puppetfile) error
 				moduleCacheDir := filepath.Join(rt.Config.ModulesCacheDir, strings.ReplaceAll(strings.ReplaceAll(gitModule.git, "/", "_"), ":", "-"))
 				tree := rt.detectDefaultBranch(moduleCacheDir)
 				rt.Debugf("Setting " + tree + " as default branch for " + gitModule.git)
-				if len(gitModule.branch) > 0 {
-					tree = gitModule.branch
-				} else if len(gitModule.commit) > 0 {
+				if len(gitModule.commit) > 0 {
 					tree = gitModule.commit
 				} else if len(gitModule.tag) > 0 {
 					tree = gitModule.tag
 				} else if len(gitModule.ref) > 0 {
 					tree = gitModule.ref
+				} else if len(gitModule.branch) > 0 {
+					tree = gitModule.branch
 				} else if gitModule.link {
 					if rt.PFMode {
 						if len(os.Getenv("g10k_branch")) > 0 {

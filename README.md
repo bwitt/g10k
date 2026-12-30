@@ -322,6 +322,15 @@ See https://github.com/voxpupuli/g10k/issues/6 for details.
 
 Now also supports the r10k setting name `:branch => :control_branch` See [#73](https://github.com/voxpupuli/g10k/issues/73)
 
+- `:branch` can be combined with one `:tag`, `:commit` or `:ref`, as written by tools that pin a commit of a branch. The pinned version is deployed:
+
+```
+mod 'awesomemodule',
+    :git => 'http://github.com/foo/bar.git',
+    :branch => 'main',
+    :ref => '1b2c3d4'
+```
+
 See https://github.com/voxpupuli/g10k/issues/6 for details.
 
 ```
