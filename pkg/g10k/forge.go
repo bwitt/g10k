@@ -78,7 +78,7 @@ func (rt *Runtime) doModuleInstallOrNothing(fm ForgeModule) {
 			// check forge API what the latest version is
 			fr = rt.queryForgeAPI(fm)
 			if fr.needToGet {
-				if _, ok := rt.UniqueForgeModules[moduleName+"-"+fr.versionNumber]; ok {
+				if _, ok := rt.UniqueForgeModules[moduleName+"-"+fr.versionNumber]; ok && !rt.DryRun {
 					rt.Debugf("no need to fetch Forge module " + moduleName + " in latest, because latest is " + fr.versionNumber + " and that will already be fetched")
 					fr.needToGet = false
 					versionDir := filepath.Join(rt.Config.ForgeCacheDir, moduleName+"-"+fr.versionNumber)
@@ -154,7 +154,8 @@ func (rt *Runtime) doModuleInstallOrNothing(fm ForgeModule) {
 
 	//log.Println("fr.needToGet for ", m, fr.needToGet)
 
-	if fr.needToGet {
+	// -dryrun and -check4update only need the latest version from the Forge API, so do not touch the cache
+	if fr.needToGet && !rt.DryRun {
 		if fm.version != "latest" {
 			rt.Debugf("Trying to remove: " + workDir)
 			_ = os.Remove(workDir)
@@ -736,6 +737,18 @@ func (rt *Runtime) syncForgeToModuleDir(name string, m ForgeModule, moduleDir st
 			rt.Debugf("Need to purge " + targetDir + ", because it exists without a metadata.json. This shouldn't happen!")
 			rt.createOrPurgeDir(targetDir, "targetDir for module "+m.name+" with missing metadata.json")
 		}
+	}
+	if rt.DryRun {
+		// the module was not downloaded into the Forge cache, so only record that it needs a sync
+		rt.Infof("Need to sync " + targetDir)
+		rt.Mutex.Lock()
+		rt.NeedSyncDirs = append(rt.NeedSyncDirs, targetDir)
+		if _, ok := rt.NeedSyncEnvs[correspondingPuppetEnvironment]; !ok {
+			rt.NeedSyncEnvs[correspondingPuppetEnvironment] = struct{}{}
+		}
+		rt.NeedSyncForgeCount++
+		rt.Mutex.Unlock()
+		return
 	}
 	workDir := normalizeDir(filepath.Join(rt.Config.ForgeCacheDir, moduleName+"-"+m.version))
 	resolvedWorkDir, err := filepath.EvalSymlinks(workDir)
