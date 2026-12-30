@@ -83,7 +83,7 @@ type Runtime struct {
 	NeedSyncDirs         []string
 	NeedSyncEnvs         map[string]struct{}
 	// latestGitUpgradeSeen deduplicates the -check4update tag-upgrade report so a
-	// module that resolves into several Puppet environments is only reported once.
+	// module pinned to the same tag in several Puppet environments is only reported once.
 	latestGitUpgradeSeen map[string]bool
 
 	StartTime             time.Time

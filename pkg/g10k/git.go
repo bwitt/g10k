@@ -80,12 +80,14 @@ func (rt *Runtime) check4GitTagUpgrade(gitBaseName string, pinnedTag string, git
 	// source/branch/module goroutines, so the same module name (e.g. the same
 	// module pinned in several sources) can be processed concurrently. Without
 	// this the read/write below is a data race.
+	// the same module can be pinned to different tags in different environments, so only skip identical checks
+	seenKey := gitDir + "\x00" + pinnedTag
 	rt.Mutex.Lock()
-	if rt.latestGitUpgradeSeen[gitBaseName] {
+	if rt.latestGitUpgradeSeen[seenKey] {
 		rt.Mutex.Unlock()
 		return false
 	}
-	rt.latestGitUpgradeSeen[gitBaseName] = true
+	rt.latestGitUpgradeSeen[seenKey] = true
 	rt.Mutex.Unlock()
 
 	// gitDir is the module mirror, which already holds all remote tags, so this

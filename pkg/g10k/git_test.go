@@ -175,3 +175,28 @@ func TestStripVersionPrefix(t *testing.T) {
 		})
 	}
 }
+
+// TestCheck4GitTagUpgradeDifferentPins checks that the same module pinned to different tags in different
+// environments is checked for each pin, while the same pin is only reported once.
+func TestCheck4GitTagUpgradeDifferentPins(t *testing.T) {
+	repo := t.TempDir()
+	runGit(t, repo, "init", "-q", "-b", "main")
+	for _, tag := range []string{"v1.0.0", "v2.0.0", "v3.0.0"} {
+		runGit(t, repo, "commit", "-q", "--allow-empty", "-m", tag)
+		runGit(t, repo, "tag", tag)
+	}
+	mirror := filepath.Join(t.TempDir(), "mymod.git")
+	runGit(t, repo, "clone", "-q", "--mirror", repo, mirror)
+	rt := NewRuntime(Options{Quiet: true, Check4Update: true})
+	rt.Config.Timeout = 30
+
+	if !rt.check4GitTagUpgrade("mymod", "v1.0.0", mirror) {
+		t.Error("expected an upgrade for the v1.0.0 pin")
+	}
+	if !rt.check4GitTagUpgrade("mymod", "v2.0.0", mirror) {
+		t.Error("expected an upgrade for the v2.0.0 pin of the same module in another environment")
+	}
+	if rt.check4GitTagUpgrade("mymod", "v2.0.0", mirror) {
+		t.Error("expected the same pin to be reported only once")
+	}
+}
