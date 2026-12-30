@@ -297,12 +297,9 @@ func Run(opts Options) (int, error) {
 
 	rt := NewRuntime(opts)
 
-	if opts.ConfigFile != "" {
+	if opts.ConfigFile != "" && !opts.PFMode {
 		if opts.UseMove {
 			return 1, fmt.Errorf("error: -usemove is only allowed in puppetfile mode")
-		}
-		if opts.PFMode {
-			return 1, fmt.Errorf("error: -puppetfile parameter not allowed with -config parameter")
 		}
 		if opts.OutputName != "" && opts.Branch == "" {
 			return 1, fmt.Errorf("error: -outputname specified without a branch")
@@ -334,34 +331,44 @@ func Run(opts Options) (int, error) {
 		rt.Debugf("Trying to use as Puppetfile: " + rt.PFLocation)
 		sm := make(map[string]Source)
 		sm["cmdlineparam"] = Source{Basedir: "./"}
-		cachebase, err := os.UserCacheDir()
-		if err != nil {
-			cachebase = "/tmp"
-		}
-		cachedir := filepath.Join(cachebase, "g10k")
-		if len(os.Getenv("g10k_cachedir")) > 0 {
-			cachedir = os.Getenv("g10k_cachedir")
-			cachedir = rt.checkDirAndCreate(cachedir, "cachedir environment variable g10k_cachedir")
-			rt.Debugf("Found environment variable g10k_cachedir set to: " + cachedir)
-		} else if len(rt.CacheDir) > 0 {
-			rt.Debugf("Using -cachedir parameter set to : " + rt.CacheDir)
-			cachedir = rt.checkDirAndCreate(rt.CacheDir, "cachedir CLI param")
-		} else {
-			cachedir = rt.checkDirAndCreate(cachedir, "cachedir default value")
-		}
-		forgeCachedir := rt.checkDirAndCreate(filepath.Join(cachedir, "forge"), "default in pfMode")
-		modulesCacheDir := rt.checkDirAndCreate(filepath.Join(cachedir, "modules"), "default in pfMode")
-		envsCacheDir := rt.checkDirAndCreate(filepath.Join(cachedir, "environments"), "default in pfMode")
-		rt.Config = ConfigSettings{CacheDir: cachedir, ForgeCacheDir: forgeCachedir, ModulesCacheDir: modulesCacheDir, EnvCacheDir: envsCacheDir, Sources: sm, Timeout: 5, ForgeBaseURL: "https://forgeapi.puppet.com", Maxworker: rt.MaxWorker, UseCacheFallback: rt.UseCacheFallback, MaxExtractworker: rt.MaxExtractWorker, RetryGitCommands: rt.RetryGitCommands, GitObjectSyntaxNotSupported: rt.GitObjectSyntaxNotSupported}
-		// default purge_levels
-		rt.Config.PurgeLevels = []string{"puppetfile"}
-		// puppetfile mode has no config file, so only the CLI flag can set extract_umask
-		if len(rt.ExtractUmask) > 0 {
-			parsedExtractUmask, err := parseExtractUmask(rt.ExtractUmask)
+		if opts.ConfigFile != "" {
+			// only the global settings of the config file apply, its sources are ignored
+			cfg, err := rt.readConfigfile(opts.ConfigFile)
 			if err != nil {
 				return 1, err
 			}
-			rt.Config.ExtractUmask = parsedExtractUmask
+			cfg.Sources = sm
+			rt.Config = cfg
+		} else {
+			cachebase, err := os.UserCacheDir()
+			if err != nil {
+				cachebase = "/tmp"
+			}
+			cachedir := filepath.Join(cachebase, "g10k")
+			if len(os.Getenv("g10k_cachedir")) > 0 {
+				cachedir = os.Getenv("g10k_cachedir")
+				cachedir = rt.checkDirAndCreate(cachedir, "cachedir environment variable g10k_cachedir")
+				rt.Debugf("Found environment variable g10k_cachedir set to: " + cachedir)
+			} else if len(rt.CacheDir) > 0 {
+				rt.Debugf("Using -cachedir parameter set to : " + rt.CacheDir)
+				cachedir = rt.checkDirAndCreate(rt.CacheDir, "cachedir CLI param")
+			} else {
+				cachedir = rt.checkDirAndCreate(cachedir, "cachedir default value")
+			}
+			forgeCachedir := rt.checkDirAndCreate(filepath.Join(cachedir, "forge"), "default in pfMode")
+			modulesCacheDir := rt.checkDirAndCreate(filepath.Join(cachedir, "modules"), "default in pfMode")
+			envsCacheDir := rt.checkDirAndCreate(filepath.Join(cachedir, "environments"), "default in pfMode")
+			rt.Config = ConfigSettings{CacheDir: cachedir, ForgeCacheDir: forgeCachedir, ModulesCacheDir: modulesCacheDir, EnvCacheDir: envsCacheDir, Sources: sm, Timeout: 5, ForgeBaseURL: "https://forgeapi.puppet.com", Maxworker: rt.MaxWorker, UseCacheFallback: rt.UseCacheFallback, MaxExtractworker: rt.MaxExtractWorker, RetryGitCommands: rt.RetryGitCommands, GitObjectSyntaxNotSupported: rt.GitObjectSyntaxNotSupported}
+			// default purge_levels
+			rt.Config.PurgeLevels = []string{"puppetfile"}
+			// without a config file only the CLI flag can set extract_umask
+			if len(rt.ExtractUmask) > 0 {
+				parsedExtractUmask, err := parseExtractUmask(rt.ExtractUmask)
+				if err != nil {
+					return 1, err
+				}
+				rt.Config.ExtractUmask = parsedExtractUmask
+			}
 		}
 		if rt.CloneGit {
 			rt.Config.CloneGitModules = true

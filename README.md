@@ -139,6 +139,8 @@ User @Conzar was so nice and shared his g10k Puppet module that you can check ou
 
 If you do not run g10k in `-puppetfile` mode, which would just populate the current folder with all Puppet module inside the Puppetfile, then g10k uses a YAML configuration file to define how it should sync your Puppet environments. The configuration file must be specified using the `-config` parameter - there is no default location.
 
+In `-puppetfile` mode, `-config` can be used to set the global settings like `cachedir`, `forge_base_url` or `purge_levels`, like `r10k -c r10k.yaml puppetfile install`. The `sources` of the configuration file are ignored.
+
 The g10k configuration format is inspired by r10k's configuration which is [documented here](https://github.com/puppetlabs/r10k/blob/main/doc/dynamic-environments/configuration.mkd), though not all r10k features are available in g10k.
 
 ### Basic Configuration Example
